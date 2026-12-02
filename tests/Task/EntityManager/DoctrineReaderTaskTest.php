@@ -29,6 +29,7 @@ use PHPUnit\Framework\TestCase;
 use Psr\Log\LoggerInterface;
 use Psr\Log\LogLevel;
 use Psr\Log\NullLogger;
+use Symfony\Component\OptionsResolver\Exception\UndefinedOptionsException;
 
 #[CoversClass(DoctrineReaderTask::class)]
 class DoctrineReaderTaskTest extends TestCase
@@ -39,7 +40,7 @@ class DoctrineReaderTaskTest extends TestCase
         $doctrine = $this->createStub(ManagerRegistry::class);
         $state = $this->createMock(ProcessState::class);
         $options = [
-            'class_name' => 'App\Entity\MyEntity',
+            'class' => 'App\Entity\MyEntity',
             'criteria' => ['id' => 1],
             'order_by' => ['createdAt' => 'DESC'],
             'limit' => 10,
@@ -86,7 +87,7 @@ class DoctrineReaderTaskTest extends TestCase
         $doctrine = $this->createStub(ManagerRegistry::class);
         $state = $this->createMock(ProcessState::class);
         $options = [
-            'class_name' => 'App\Entity\MyEntity',
+            'class' => 'App\Entity\MyEntity',
             'criteria' => ['id' => 1],
             'order_by' => [],
             'limit' => null,
@@ -116,7 +117,7 @@ class DoctrineReaderTaskTest extends TestCase
         $state->method('getContextualizedOptions')->willReturn($options);
         $task = new DoctrineReaderTask($logger, $doctrine);
 
-        $logger->expects(self::once())->method('log')->with(LogLevel::WARNING, 'Empty resultset for query');
+        $logger->expects(self::once())->method('log')->with(LogLevel::WARNING, 'Empty resultset for query', ['options' => $options]);
         $state->expects($this->once())->method('setSkipped')->with(true);
 
         $task->initialize($state);
@@ -129,7 +130,7 @@ class DoctrineReaderTaskTest extends TestCase
         $doctrine = $this->createStub(ManagerRegistry::class);
         $state = $this->createMock(ProcessState::class);
         $options = [
-            'class_name' => 'App\Entity\MyEntity',
+            'class' => 'App\Entity\MyEntity',
             'criteria' => [],
             'order_by' => [],
             'limit' => null,
@@ -189,7 +190,7 @@ class DoctrineReaderTaskTest extends TestCase
         $doctrine = $this->createStub(ManagerRegistry::class);
         $state = $this->createStub(ProcessState::class);
         $options = [
-            'class_name' => 'App\Entity\MyEntity',
+            'class' => 'App\Entity\MyEntity',
             'criteria' => [],
             'order_by' => [],
             'limit' => null,
@@ -205,6 +206,25 @@ class DoctrineReaderTaskTest extends TestCase
 
         $task->initialize($state);
         $task->execute($state);
+    }
+
+    /**
+     * The former name of the option (before v4.0) is rejected.
+     */
+    public function testRejectsFormerClassNameOption(): void
+    {
+        $processConfiguration = new ProcessConfiguration('test', []);
+        $state = new ProcessState($processConfiguration, new ProcessHistory($processConfiguration));
+        $state->setContextualOptionResolver(new ContextualOptionResolver());
+        $state->setContext([]);
+        $state->setTaskConfiguration(new TaskConfiguration('read', DoctrineReaderTask::class, ['class_name' => 'App\\Entity\\MyEntity']));
+
+        $task = new DoctrineReaderTask(new NullLogger(), $this->createStub(ManagerRegistry::class));
+
+        $this->expectException(UndefinedOptionsException::class);
+        $this->expectExceptionMessage('The option "class_name" does not exist.');
+
+        $task->initialize($state);
     }
 
     public function testNextBeforeExecute(): void
@@ -285,7 +305,7 @@ class DoctrineReaderTaskTest extends TestCase
         $state = new ProcessState($processConfiguration, new ProcessHistory($processConfiguration));
         $state->setContextualOptionResolver(new ContextualOptionResolver());
         $state->setContext([]);
-        $state->setTaskConfiguration(new TaskConfiguration('read', DoctrineReaderTask::class, ['class_name' => 'App\\Entity\\MyEntity']));
+        $state->setTaskConfiguration(new TaskConfiguration('read', DoctrineReaderTask::class, ['class' => 'App\\Entity\\MyEntity']));
 
         $task = new DoctrineReaderTask(new NullLogger(), $doctrine);
         $task->initialize($state);

@@ -1,6 +1,23 @@
 Upgrade Guide
 =============
 
+## v4.0
+
+### `class_name` option renamed `class`
+
+The `class_name` option of `doctrine_reader` (and of any task extending `AbstractDoctrineQueryTask`) is renamed
+`class`, as the `class` option of the core tasks (`denormalizer`, `instantiate`...), without deprecation in 3.x. The
+former name fails when the process starts with `The option "class_name" does not exist. Defined options are: …`. Find
+it in the processes:
+
+```bash
+grep -rn 'class_name:' config/
+```
+
+A class extending `AbstractDoctrineQueryTask` reads `$options['class']` (and its `Options` PHPStan type has a `class`
+key). The `options` of the context of the "Empty resultset for query" log contain `class` instead of `class_name`:
+update a log filter or an alert using it.
+
 ## v3.3
 
 Unless stated otherwise, the deprecations below trigger a notice (`Since cleverage/doctrine-process-bundle 3.3: ...`)

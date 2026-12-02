@@ -1,6 +1,9 @@
 Latest
 ------
 
+### BC breaks
+* [#97](https://github.com/cleverage/doctrine-process-bundle/issues/97) `AbstractDoctrineQueryTask` (`doctrine_reader`): the `class_name` option is renamed `class`, as the `class` option of the core tasks (cleverage/process-bundle#505), without deprecation in 3.x; the `options` of the "Empty resultset for query" log context contain `class` (see `UPGRADE.md`). Update documentation and tests.
+
 v3.5
 ------
 
