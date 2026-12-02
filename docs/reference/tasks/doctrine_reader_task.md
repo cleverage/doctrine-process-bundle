@@ -19,7 +19,7 @@ Input is ignored.
 Possible outputs
 ----------------
 
-`object`: each entity of class `class_name` matching the query.
+`object`: each entity of the class given by the `class` option matching the query.
 
 If the result set is empty, a log is written with the `empty_log_level` level and the task is skipped.
 
@@ -28,13 +28,13 @@ Options
 
 | Code              | Type          | Required | Default   | Description                                                                                                                                                                                                  |
 |-------------------|---------------|:--------:|-----------|--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
-| `class_name`      | `string`      |  **X**   |           | FQCN of the entity to read (e.g. `App\Entity\Author`)                                                                                                                                                        |
+| `class`           | `string`      |  **X**   |           | FQCN of the entity to read (e.g. `App\Entity\Author`)                                                                                                                                                        |
 | `criteria`        | `array`       |          | `[]`      | Map of `field: value` conditions, combined with `AND`: a scalar value means `=`, a list of values means `IN (...)` and `null` means `IS NULL`. Field names or paths may only contain letters, digits, `_` and `.` (`created_at`, `address.city`) |
 | `order_by`        | `array`       |          | `[]`      | Map of `field: direction` (`asc` or `desc`, case-insensitive, `null` means `asc`). Field names or paths may only contain letters, digits, `_` and `.` (`address.city`)                                         |
 | `limit`           | `int\|null`    |          | `null`    | Maximum number of entities                                                                                                                                                                                   |
 | `offset`          | `int\|null`    |          | `null`    | Index of the first entity                                                                                                                                                                                    |
 | `empty_log_level` | `string`      |          | `warning` | PSR log level (`Psr\Log\LogLevel` values) used to log an empty result set                                                                                                                                    |
-| `entity_manager`  | `string\|null` |          | `null`    | Name of the entity manager (as defined in `doctrine.orm.entity_managers`). If `null`, the one managing the `class_name` is used                                                                              |
+| `entity_manager`  | `string\|null` |          | `null`    | Name of the entity manager (as defined in `doctrine.orm.entity_managers`). If `null`, the one managing the `class` is used                                                                              |
 
 Examples
 --------
@@ -46,7 +46,7 @@ Examples
 read_authors:
   task: doctrine_reader
   options:
-    class_name: 'App\Entity\Author'
+    class: 'App\Entity\Author'
     criteria:
       lastname: 'King'
     order_by:
@@ -64,7 +64,7 @@ read_authors:
 read_books:
   task: doctrine_reader
   options:
-    class_name: 'App\Entity\Book'
+    class: 'App\Entity\Book'
     criteria:
       title: '{{ title }}'
       author: [1, 2, 3]

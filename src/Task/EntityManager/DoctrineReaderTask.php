@@ -64,7 +64,7 @@ class DoctrineReaderTask extends AbstractDoctrineQueryTask implements IterableTa
         $options = $this->getOptions($state);
         if (!$this->iterator instanceof \Iterator) {
             /** @var class-string $class */
-            $class = $options['class_name'];
+            $class = $options['class'];
             $entityManager = $this->getEntityManager($state, $class);
             $repository = $entityManager->getRepository($class);
             $this->initIterator($repository, $options);

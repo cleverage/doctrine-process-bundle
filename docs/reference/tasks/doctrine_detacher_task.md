@@ -38,7 +38,7 @@ Examples
 read_authors:
   task: doctrine_reader
   options:
-    class_name: 'App\Entity\Author'
+    class: 'App\Entity\Author'
   outputs: [export, detach]
 export:
   task: debug
