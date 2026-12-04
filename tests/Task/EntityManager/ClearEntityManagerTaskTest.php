@@ -14,7 +14,7 @@ declare(strict_types=1);
 namespace CleverAge\DoctrineProcessBundle\Tests\Task\EntityManager;
 
 use CleverAge\DoctrineProcessBundle\Task\EntityManager\ClearEntityManagerTask;
-use CleverAge\ProcessBundle\Model\ProcessState;
+use CleverAge\DoctrineProcessBundle\Tests\Task\RealProcessStateTrait;
 use Doctrine\ORM\EntityManagerInterface;
 use Doctrine\Persistence\ManagerRegistry;
 use PHPUnit\Framework\Attributes\CoversClass;
@@ -23,6 +23,8 @@ use PHPUnit\Framework\TestCase;
 #[CoversClass(ClearEntityManagerTask::class)]
 class ClearEntityManagerTaskTest extends TestCase
 {
+    use RealProcessStateTrait;
+
     public function testExecute(): void
     {
         $entityManager = $this->createMock(EntityManagerInterface::class);
@@ -45,7 +47,7 @@ class ClearEntityManagerTaskTest extends TestCase
             ->with(self::anything(), 'entity_manager')
             ->willReturn(null);
 
-        $processState = $this->createStub(ProcessState::class);
+        $processState = $this->createState();
 
         $task->execute($processState);
     }

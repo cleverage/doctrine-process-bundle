@@ -14,7 +14,7 @@ declare(strict_types=1);
 namespace CleverAge\DoctrineProcessBundle\Tests\Task\EntityManager;
 
 use CleverAge\DoctrineProcessBundle\Task\EntityManager\DoctrineRefresherTask;
-use CleverAge\ProcessBundle\Model\ProcessState;
+use CleverAge\DoctrineProcessBundle\Tests\Task\RealProcessStateTrait;
 use Doctrine\ORM\EntityManagerInterface;
 use Doctrine\Persistence\ManagerRegistry;
 use PHPUnit\Framework\Attributes\CoversClass;
@@ -23,6 +23,8 @@ use PHPUnit\Framework\TestCase;
 #[CoversClass(DoctrineRefresherTask::class)]
 class DoctrineRefresherTaskTest extends TestCase
 {
+    use RealProcessStateTrait;
+
     /**
      * @param array<string, mixed> $options
      */
@@ -33,9 +35,7 @@ class DoctrineRefresherTaskTest extends TestCase
         }
         $task = new DoctrineRefresherTask($managerRegistry);
 
-        $state = $this->createStub(ProcessState::class);
-        $state->method('getContextualizedOptions')->willReturn($options);
-        $task->initialize($state);
+        $task->initialize($this->createState($options));
 
         return $task;
     }
@@ -43,9 +43,7 @@ class DoctrineRefresherTaskTest extends TestCase
     public function testExecuteRefreshesEntity(): void
     {
         $entity = new \stdClass();
-        $state = $this->createMock(ProcessState::class);
-        $state->method('getInput')->willReturn($entity);
-        $state->expects($this->once())->method('setOutput')->with($entity);
+        $state = $this->createState([], $entity);
 
         $entityManager = $this->createMock(EntityManagerInterface::class);
         $entityManager->expects($this->once())->method('refresh')->with($entity);
@@ -55,14 +53,15 @@ class DoctrineRefresherTaskTest extends TestCase
 
         $task = $this->getTask([], $managerRegistry);
         $task->execute($state);
+
+        self::assertSame($entity, $state->getOutput());
     }
 
     public function testExecuteThrowsExceptionOnNullInput(): void
     {
         $this->expectException(\RuntimeException::class);
 
-        $state = $this->createStub(ProcessState::class);
-        $state->method('getInput')->willReturn(null);
+        $state = $this->createState([]);
 
         $task = $this->getTask();
         $task->execute($state);
@@ -73,8 +72,7 @@ class DoctrineRefresherTaskTest extends TestCase
         $this->expectException(\UnexpectedValueException::class);
 
         $entity = new \stdClass();
-        $state = $this->createStub(ProcessState::class);
-        $state->method('getInput')->willReturn($entity);
+        $state = $this->createState([], $entity);
 
         $managerRegistry = $this->createStub(ManagerRegistry::class);
         $managerRegistry->method('getManagerForClass')->willReturn(null);
