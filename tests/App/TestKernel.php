@@ -44,7 +44,7 @@ final class TestKernel extends Kernel
     /**
      * Task code => task class, one task of the "test.doctrine" process per code.
      */
-    public const TASKS = [
+    public const array TASKS = [
         'doctrine_database_reader' => DatabaseReaderTask::class,
         'doctrine_database_updater' => DatabaseUpdaterTask::class,
         'doctrine_clear_entity_manager' => ClearEntityManagerTask::class,
