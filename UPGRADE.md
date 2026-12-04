@@ -3,6 +3,12 @@ Upgrade Guide
 
 ## v4.0
 
+### PHP, Symfony and ProcessBundle versions
+
+PHP 8.2 and Symfony 6.4 are no longer supported: upgrade to PHP 8.3 or later, to Symfony 7.4 or 8.x and to
+`cleverage/process-bundle` 6 (see its `UPGRADE.md`) before installing v4.0 (Composer keeps the bundle on v3
+otherwise).
+
 ### `class_name` option renamed `class`
 
 The `class_name` option of `doctrine_reader` (and of any task extending `AbstractDoctrineQueryTask`) is renamed

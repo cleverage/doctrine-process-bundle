@@ -3,6 +3,10 @@ Latest
 
 ### BC breaks
 * [#97](https://github.com/cleverage/doctrine-process-bundle/issues/97) `AbstractDoctrineQueryTask` (`doctrine_reader`): the `class_name` option is renamed `class`, as the `class` option of the core tasks (cleverage/process-bundle#505), without deprecation in 3.x; the `options` of the "Empty resultset for query" log context contain `class` (see `UPGRADE.md`). Update documentation and tests.
+* [#93](https://github.com/cleverage/doctrine-process-bundle/issues/93) Drop the support of PHP 8.2 and Symfony 6.4: PHP 8.3 or later, Symfony 7.4 or 8.x and `cleverage/process-bundle` 6 are required, `symfony/polyfill-php83` is no longer required (see `UPGRADE.md`). Update documentation.
+
+### Changes
+* [#93](https://github.com/cleverage/doctrine-process-bundle/issues/93) Tests on PHPUnit 12.5 and 13 (PHPUnit 10 and 11 dropped), with the lowest dependencies on PHP 8.3 and 8.5.
 
 v3.5
 ------

@@ -1,6 +1,8 @@
 ## Prerequisite
 
-CleverAge/ProcessBundle must be [installed](https://github.com/cleverage/process-bundle/blob/main/docs/01-quick_start.md#installation).
+PHP 8.3 or later and Symfony 7.4 or 8.x are required.
+
+CleverAge/ProcessBundle 6 must be [installed](https://github.com/cleverage/process-bundle/blob/main/docs/01-quick_start.md#installation).
 
 ## Installation
 
@@ -54,7 +56,7 @@ See the [DoctrineBundle documentation](https://symfony.com/bundles/DoctrineBundl
 configuration of multiple connections and entity managers.
 
 Its tasks are registered as services (non-shared) and are used in your processes by their code, prefixed by
-`doctrine_` (e.g. `task: doctrine_reader`, requires `cleverage/process-bundle` 5.4 or later, see its
+`doctrine_` (e.g. `task: doctrine_reader`, see the
 [task definition](https://github.com/cleverage/process-bundle/blob/main/docs/reference/02-task_definition.md)); the
 code of each task is given on its reference page. Referencing them by their class name
 (`service: '@CleverAge\DoctrineProcessBundle\Task\EntityManager\DoctrineReaderTask'`) is deprecated since
