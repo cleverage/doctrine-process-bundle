@@ -10,6 +10,7 @@ Latest
 * [#93](https://github.com/cleverage/doctrine-process-bundle/issues/93) Tests on PHPUnit 12.5 and 13 (PHPUnit 10 and 11 dropped), with the lowest dependencies on PHP 8.3 and 8.5.
 * [#99](https://github.com/cleverage/doctrine-process-bundle/issues/99) Support PHP 8.6: tests on PHP 8.6 (lowest dependencies, highest with Symfony 7.4 and 8.x), PHPStan and Rector on PHP 8.6, `symfony/polyfill-php86` is required so that the PHP 8.6 functions can be used on PHP 8.3 to 8.5.
 * [#94](https://github.com/cleverage/doctrine-process-bundle/issues/94) Documentation: the root of the configuration of `cleverage/process-bundle` 6 is `cleverage_process` (cleverage/process-bundle#111), in the documentation and the bug report template.
+* [#95](https://github.com/cleverage/doctrine-process-bundle/issues/95) `CleverAgeDoctrineProcessBundle` extends `AbstractBundle`: the configuration tree (`configure()`, empty) and the loading of the services (`loadExtension()`) move from the internal `Configuration` and `CleverAgeDoctrineProcessExtension` classes, removed, to the bundle, and the service definitions are written in PHP (`config/services/*.php`, analysed by PHPStan, Rector and PHP-CS-Fixer) instead of YAML (cleverage/process-bundle#277). Same configuration root (`cleverage_doctrine_process`), same service ids and definitions. Update tests.
 
 v3.5
 ------
