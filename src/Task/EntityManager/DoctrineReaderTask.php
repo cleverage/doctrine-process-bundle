@@ -69,9 +69,7 @@ class DoctrineReaderTask extends AbstractDoctrineQueryTask implements IterableTa
             $repository = $entityManager->getRepository($class);
             $this->initIterator($repository, $options);
         }
-        if ($this->iterator instanceof \Iterator) {
-            $result = $this->iterator->current();
-        }
+        $result = $this->iterator->current();
 
         // Handle empty results
         if (!isset($result) || false === $result) {
