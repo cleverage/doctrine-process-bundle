@@ -89,16 +89,37 @@ class DoctrineBatchWriterTaskTest extends TestCase
         $this->assertSame([$entity1, $entity2], $state->getOutput());
     }
 
-    public function testFlushCallsWriteBatch(): void
+    public function testFlushWritesTheBatch(): void
+    {
+        $entity = new \stdClass();
+        $state = $this->createState();
+
+        $entityManager = $this->createMock(EntityManagerInterface::class);
+        $entityManager->expects($this->once())->method('persist')->with($entity);
+        $entityManager->expects($this->once())->method('flush');
+
+        $managerRegistry = $this->createStub(ManagerRegistry::class);
+        $managerRegistry->method('getManagerForClass')->willReturn($entityManager);
+
+        $task = $this->getTask(['batch_count' => 2], $managerRegistry);
+
+        // The batch is not full: nothing is written until the flush
+        $this->feed($task, $state, $entity);
+        $this->assertTrue($state->isSkipped());
+
+        $state->reset(true);
+        $task->flush($state);
+        $this->assertSame([$entity], $state->getOutput());
+        $this->assertSame([], (new \ReflectionClass(DoctrineBatchWriterTask::class))->getProperty('batch')->getValue($task));
+    }
+
+    public function testFlushWithEmptyBatchSkipsState(): void
     {
         $state = $this->createState();
-        $task = $this->getMockBuilder(DoctrineBatchWriterTask::class)
-            ->disableOriginalConstructor()
-            ->onlyMethods(['writeBatch'])
-            ->getMock();
+        $task = $this->getTask();
 
-        $task->expects($this->once())->method('writeBatch')->with($state);
         $task->flush($state);
+        $this->assertTrue($state->isSkipped());
     }
 
     public function testWriteBatchWithEmptyBatchSkipsState(): void

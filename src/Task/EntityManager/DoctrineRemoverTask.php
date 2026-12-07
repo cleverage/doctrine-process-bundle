@@ -19,10 +19,8 @@ use Doctrine\Common\Util\ClassUtils;
 
 /**
  * Remove Doctrine entities.
- *
- * @final since 3.3
  */
-class DoctrineRemoverTask extends AbstractDoctrineTask
+final class DoctrineRemoverTask extends AbstractDoctrineTask
 {
     public function execute(ProcessState $state): void
     {
