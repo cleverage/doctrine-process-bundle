@@ -45,7 +45,7 @@ class DatabaseUpdaterTaskTest extends TestCase
 
         $state = $this->createState($options);
         $doctrine->method('getConnection')->willReturn($connection);
-        $task = new DatabaseUpdaterTask($doctrine, $logger);
+        $task = new DatabaseUpdaterTask($logger, $doctrine);
 
         $task->initialize($state);
         $task->execute($state);
@@ -72,7 +72,7 @@ class DatabaseUpdaterTaskTest extends TestCase
 
         $state = $this->createState($options, ['id' => 1, 'name' => 'test']);
         $doctrine->method('getConnection')->willReturn($connection);
-        $task = new DatabaseUpdaterTask($doctrine, $logger);
+        $task = new DatabaseUpdaterTask($logger, $doctrine);
 
         $task->initialize($state);
         $task->execute($state);
@@ -98,7 +98,7 @@ class DatabaseUpdaterTaskTest extends TestCase
 
         $state = $this->createState($options, 'not an array');
         $doctrine->method('getConnection')->willReturn($connection);
-        $task = new DatabaseUpdaterTask($doctrine, $logger);
+        $task = new DatabaseUpdaterTask($logger, $doctrine);
 
         $task->initialize($state);
         $task->execute($state);

@@ -28,6 +28,7 @@ use CleverAge\DoctrineProcessBundle\Task\EntityManager\DoctrineWriterTask;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
+use Symfony\Component\Config\Definition\Exception\InvalidConfigurationException;
 use Symfony\Component\DependencyInjection\ContainerBuilder;
 use Symfony\Component\DependencyInjection\Reference;
 use Symfony\Component\Yaml\Yaml;
@@ -70,27 +71,27 @@ class CleverAgeDoctrineProcessExtensionTest extends TestCase
     }
 
     /**
-     * @return iterable<string, array{class-string, string, string}>
+     * @return iterable<string, array{class-string, string}>
      */
     public static function provideTasks(): iterable
     {
-        yield 'database_reader' => [DatabaseReaderTask::class, 'doctrine_database_reader', 'cleverage_doctrine_process.task.database_reader'];
-        yield 'database_updater' => [DatabaseUpdaterTask::class, 'doctrine_database_updater', 'cleverage_doctrine_process.task.database_updater'];
-        yield 'doctrine_clear_entity_manager' => [ClearEntityManagerTask::class, 'doctrine_clear_entity_manager', 'cleverage_doctrine_process.task.doctrine_clear_entity_manager'];
-        yield 'doctrine_batch_writer' => [DoctrineBatchWriterTask::class, 'doctrine_batch_writer', 'cleverage_doctrine_process.task.doctrine_batch_writer'];
-        yield 'doctrine_cleaner' => [DoctrineCleanerTask::class, 'doctrine_cleaner', 'cleverage_doctrine_process.task.doctrine_cleaner'];
-        yield 'doctrine_detacher' => [DoctrineDetacherTask::class, 'doctrine_detacher', 'cleverage_doctrine_process.task.doctrine_detacher'];
-        yield 'doctrine_reader' => [DoctrineReaderTask::class, 'doctrine_reader', 'cleverage_doctrine_process.task.doctrine_reader'];
-        yield 'doctrine_refresher' => [DoctrineRefresherTask::class, 'doctrine_refresher', 'cleverage_doctrine_process.task.doctrine_refresher'];
-        yield 'doctrine_remover' => [DoctrineRemoverTask::class, 'doctrine_remover', 'cleverage_doctrine_process.task.doctrine_remover'];
-        yield 'doctrine_writer' => [DoctrineWriterTask::class, 'doctrine_writer', 'cleverage_doctrine_process.task.doctrine_writer'];
+        yield 'database_reader' => [DatabaseReaderTask::class, 'doctrine_database_reader'];
+        yield 'database_updater' => [DatabaseUpdaterTask::class, 'doctrine_database_updater'];
+        yield 'doctrine_clear_entity_manager' => [ClearEntityManagerTask::class, 'doctrine_clear_entity_manager'];
+        yield 'doctrine_batch_writer' => [DoctrineBatchWriterTask::class, 'doctrine_batch_writer'];
+        yield 'doctrine_cleaner' => [DoctrineCleanerTask::class, 'doctrine_cleaner'];
+        yield 'doctrine_detacher' => [DoctrineDetacherTask::class, 'doctrine_detacher'];
+        yield 'doctrine_reader' => [DoctrineReaderTask::class, 'doctrine_reader'];
+        yield 'doctrine_refresher' => [DoctrineRefresherTask::class, 'doctrine_refresher'];
+        yield 'doctrine_remover' => [DoctrineRemoverTask::class, 'doctrine_remover'];
+        yield 'doctrine_writer' => [DoctrineWriterTask::class, 'doctrine_writer'];
     }
 
     /**
      * @param class-string $class
      */
     #[DataProvider('provideTasks')]
-    public function testTaskIsRegistered(string $class, string $code, string $deprecatedId): void
+    public function testTaskIsRegistered(string $class, string $code): void
     {
         $container = new ContainerBuilder();
         (new CleverAgeDoctrineProcessExtension())->load([], $container);
@@ -103,19 +104,9 @@ class CleverAgeDoctrineProcessExtensionTest extends TestCase
         self::assertSame([['channel' => 'cleverage_process_task']], $definition->getTag('monolog.logger'));
         // Referenced by its code in the process configurations (task: <code>)
         self::assertSame([['code' => $code]], $definition->getTag('cleverage.task'));
-        // Public for the direct access from the service container, deprecated
-        self::assertTrue($definition->isPublic());
-        self::assertSame([['package' => 'cleverage/doctrine-process-bundle', 'version' => '3.3']], $definition->getTag('container.private'));
-
-        // Former id, deprecated
-        $alias = $container->getAlias($deprecatedId);
-        self::assertSame($class, (string) $alias);
-        self::assertFalse($alias->isPublic());
-        self::assertTrue($alias->isDeprecated());
-        self::assertSame(
-            ['package' => 'cleverage/doctrine-process-bundle', 'version' => '3.3', 'message' => 'The "'.$deprecatedId.'" service alias is deprecated, use the "'.$code.'" task code or the class name of the task instead. It will be removed in 4.0.'],
-            $alias->getDeprecation($deprecatedId)
-        );
+        // Private: fetched through the task registry only
+        self::assertFalse($definition->isPublic());
+        self::assertFalse($definition->hasTag('container.private'));
     }
 
     /**
@@ -137,15 +128,14 @@ class CleverAgeDoctrineProcessExtensionTest extends TestCase
         $container = new ContainerBuilder();
         (new CleverAgeDoctrineProcessExtension())->load([], $container);
 
-        $references = [];
-        foreach ($container->getDefinition($class)->getArguments() as $argument) {
-            if ($argument instanceof Reference) {
-                $references[] = (string) $argument;
-            }
-        }
+        $arguments = $container->getDefinition($class)->getArguments();
+        // Named arguments: the order of the constructor arguments does not matter
+        self::assertSame(['$logger', '$doctrine'], array_keys($arguments));
+        self::assertInstanceOf(Reference::class, $arguments['$logger']);
         // The "channel" of the "monolog.logger" tag only applies to a reference to the "logger" service
-        self::assertContains('logger', $references);
-        self::assertNotContains('monolog.logger', $references);
+        self::assertSame('logger', (string) $arguments['$logger']);
+        self::assertInstanceOf(Reference::class, $arguments['$doctrine']);
+        self::assertSame('doctrine', (string) $arguments['$doctrine']);
     }
 
     public function testEveryTaskIsTested(): void
@@ -166,30 +156,27 @@ class CleverAgeDoctrineProcessExtensionTest extends TestCase
             self::assertStringStartsWith('doctrine_', $code);
         }
 
-        // Every former id is a deprecated alias
-        $aliases = array_filter(
+        // The former ids, removed in 4.0
+        self::assertSame([], array_filter(
             array_keys($container->getAliases()),
-            static fn (string $id): bool => str_starts_with($id, 'cleverage_doctrine_process.task.')
-        );
-        self::assertEqualsCanonicalizing(array_column(iterator_to_array(self::provideTasks()), 2), array_values($aliases));
+            static fn (string $id): bool => str_starts_with($id, 'cleverage_doctrine_process.')
+        ));
     }
 
-    public function testConfigurationKeysAreDeprecated(): void
+    public function testConfigurationKeysAreRejected(): void
     {
-        $deprecations = $this->collectDeprecations(static function (): void {
-            (new CleverAgeDoctrineProcessExtension())->load([[], ['foo' => true], ['bar' => 1, 'foo' => false]], new ContainerBuilder());
-        });
+        $this->expectException(InvalidConfigurationException::class);
+        $this->expectExceptionMessage('Unrecognized option "foo" under "cleverage_doctrine_process"');
 
-        self::assertSame(['Since cleverage/doctrine-process-bundle 3.3: Configuring "cleverage_doctrine_process" is deprecated, the bundle has no configuration: the keys "foo", "bar" are ignored. They will be rejected in 4.0.'], $deprecations);
+        (new CleverAgeDoctrineProcessExtension())->load([[], ['foo' => true]], new ContainerBuilder());
     }
 
-    public function testNoDeprecationWithoutConfigurationKey(): void
+    public function testEmptyConfigurationIsAccepted(): void
     {
-        $deprecations = $this->collectDeprecations(static function (): void {
-            (new CleverAgeDoctrineProcessExtension())->load([[], []], new ContainerBuilder());
-        });
+        $container = new ContainerBuilder();
+        (new CleverAgeDoctrineProcessExtension())->load([[], []], $container);
 
-        self::assertSame([], $deprecations);
+        self::assertTrue($container->hasDefinition(DoctrineReaderTask::class));
     }
 
     public function testConfigurationHasNoOption(): void
@@ -198,27 +185,5 @@ class CleverAgeDoctrineProcessExtensionTest extends TestCase
 
         self::assertInstanceOf(Configuration::class, $configuration);
         self::assertSame('cleverage_doctrine_process', $configuration->getConfigTreeBuilder()->buildTree()->getName());
-    }
-
-    /**
-     * @param callable(): void $callback
-     *
-     * @return list<string>
-     */
-    private function collectDeprecations(callable $callback): array
-    {
-        $deprecations = [];
-        set_error_handler(static function (int $errno, string $errstr) use (&$deprecations): bool {
-            $deprecations[] = $errstr;
-
-            return true;
-        }, \E_USER_DEPRECATED);
-        try {
-            $callback();
-        } finally {
-            restore_error_handler();
-        }
-
-        return $deprecations;
     }
 }

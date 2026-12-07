@@ -17,10 +17,7 @@ use CleverAge\DoctrineProcessBundle\DependencyInjection\CleverAgeDoctrineProcess
 use Symfony\Component\DependencyInjection\Extension\ExtensionInterface;
 use Symfony\Component\HttpKernel\Bundle\Bundle;
 
-/**
- * @final since 3.3
- */
-class CleverAgeDoctrineProcessBundle extends Bundle
+final class CleverAgeDoctrineProcessBundle extends Bundle
 {
     /**
      * The alias of the extension, "cleverage_doctrine_process", is not the one guessed from the bundle name.

@@ -17,10 +17,8 @@ use CleverAge\ProcessBundle\Model\ProcessState;
 
 /**
  * Clear Doctrine's unit of work.
- *
- * @final since 3.3
  */
-class ClearEntityManagerTask extends AbstractDoctrineTask
+final class ClearEntityManagerTask extends AbstractDoctrineTask
 {
     public function execute(ProcessState $state): void
     {

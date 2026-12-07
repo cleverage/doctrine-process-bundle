@@ -31,23 +31,35 @@ class ClearEntityManagerTaskTest extends TestCase
         $entityManager->expects($this->once())
             ->method('clear');
 
+        // Without the entity_manager option, the default entity manager is cleared
         $managerRegistry = $this->createMock(ManagerRegistry::class);
         $managerRegistry->expects($this->once())
             ->method('getManager')
+            ->with(null)
             ->willReturn($entityManager);
 
-        $task = $this->getMockBuilder(ClearEntityManagerTask::class)
-            ->setConstructorArgs([$managerRegistry])
-            ->onlyMethods(['getOption']) // Mock only the getOption method
-            ->getMock();
-
-        // Ensure getOption returns null for 'entity_manager', mimicking default behavior
-        $task->expects($this->once())
-            ->method('getOption')
-            ->with(self::anything(), 'entity_manager')
-            ->willReturn(null);
-
+        $task = new ClearEntityManagerTask($managerRegistry);
         $processState = $this->createState();
+        $task->initialize($processState);
+
+        $task->execute($processState);
+    }
+
+    public function testExecuteWithEntityManagerOption(): void
+    {
+        $entityManager = $this->createMock(EntityManagerInterface::class);
+        $entityManager->expects($this->once())
+            ->method('clear');
+
+        $managerRegistry = $this->createMock(ManagerRegistry::class);
+        $managerRegistry->expects($this->once())
+            ->method('getManager')
+            ->with('custom')
+            ->willReturn($entityManager);
+
+        $task = new ClearEntityManagerTask($managerRegistry);
+        $processState = $this->createState(['entity_manager' => 'custom']);
+        $task->initialize($processState);
 
         $task->execute($processState);
     }
