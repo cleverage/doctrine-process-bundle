@@ -1,6 +1,9 @@
 Latest
 ------
 
+v4.0
+------
+
 ### BC breaks
 * [#76](https://github.com/cleverage/doctrine-process-bundle/issues/76) Remove the code deprecated in 3.x: the tasks are private services and their `cleverage_doctrine_process.task.*` aliases are removed, a key under `cleverage_doctrine_process` is rejected, the tasks and `CleverAgeDoctrineProcessBundle` are `final`, and the arguments of the constructor of `DatabaseUpdaterTask` are `($logger, $doctrine)` as for `DatabaseReaderTask` and `DoctrineReaderTask` (see `UPGRADE.md`). Update documentation and tests.
 * [#97](https://github.com/cleverage/doctrine-process-bundle/issues/97) `AbstractDoctrineQueryTask` (`doctrine_reader`): the `class_name` option is renamed `class`, as the `class` option of the core tasks (cleverage/process-bundle#505), without deprecation in 3.x; the `options` of the "Empty resultset for query" log context contain `class` (see `UPGRADE.md`). Update documentation and tests.
