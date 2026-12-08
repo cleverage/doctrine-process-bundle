@@ -5,7 +5,7 @@ This recipe exports rows from a database to a CSV file, using a raw SQL query: r
 memory usage stays low even with big tables. The author lastname to export is given in the process context.
 
 ```yaml
-clever_age_process:
+cleverage_process:
     configurations:
         app.database_to_csv_export:
             description: 'Export the books of an author to a CSV file'

@@ -23,10 +23,8 @@ use Psr\Log\LoggerInterface;
  * Fetch entities from doctrine.
  *
  * @phpstan-import-type Options from AbstractDoctrineQueryTask
- *
- * @final since 3.3
  */
-class DoctrineReaderTask extends AbstractDoctrineQueryTask implements IterableTaskInterface
+final class DoctrineReaderTask extends AbstractDoctrineQueryTask implements IterableTaskInterface
 {
     protected ?\Iterator $iterator = null;
 
@@ -64,14 +62,12 @@ class DoctrineReaderTask extends AbstractDoctrineQueryTask implements IterableTa
         $options = $this->getOptions($state);
         if (!$this->iterator instanceof \Iterator) {
             /** @var class-string $class */
-            $class = $options['class_name'];
+            $class = $options['class'];
             $entityManager = $this->getEntityManager($state, $class);
             $repository = $entityManager->getRepository($class);
             $this->initIterator($repository, $options);
         }
-        if ($this->iterator instanceof \Iterator) {
-            $result = $this->iterator->current();
-        }
+        $result = $this->iterator?->current();
 
         // Handle empty results
         if (!isset($result) || false === $result) {

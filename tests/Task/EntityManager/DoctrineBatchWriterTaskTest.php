@@ -14,6 +14,7 @@ declare(strict_types=1);
 namespace CleverAge\DoctrineProcessBundle\Tests\Task\EntityManager;
 
 use CleverAge\DoctrineProcessBundle\Task\EntityManager\DoctrineBatchWriterTask;
+use CleverAge\DoctrineProcessBundle\Tests\Task\RealProcessStateTrait;
 use CleverAge\ProcessBundle\Model\ProcessState;
 use Doctrine\ORM\EntityManagerInterface;
 use Doctrine\Persistence\ManagerRegistry;
@@ -23,6 +24,8 @@ use PHPUnit\Framework\TestCase;
 #[CoversClass(DoctrineBatchWriterTask::class)]
 class DoctrineBatchWriterTaskTest extends TestCase
 {
+    use RealProcessStateTrait;
+
     /**
      * @param array<string, mixed> $options
      */
@@ -33,9 +36,7 @@ class DoctrineBatchWriterTaskTest extends TestCase
         }
         $task = new DoctrineBatchWriterTask($managerRegistry);
 
-        $state = $this->createStub(ProcessState::class);
-        $state->method('getContextualizedOptions')->willReturn($options);
-        $task->initialize($state);
+        $task->initialize($this->createState($options));
 
         return $task;
     }
@@ -43,19 +44,19 @@ class DoctrineBatchWriterTaskTest extends TestCase
     public function testExecuteAddsEntityToBatchAndSkipsWhenBatchCountNotReached(): void
     {
         $entity1 = new \stdClass();
-        $state = $this->createMock(ProcessState::class);
-        $state->method('getContextualizedOptions')->willReturn([]);
-        $state->method('getInput')->willReturn($entity1);
+        $state = $this->createState([], $entity1);
 
         $task = $this->getTask(['batch_count' => 2]);
 
-        $state->expects($this->once())->method('setSkipped')->with(true);
         $task->execute($state);
+        $this->assertTrue($state->isSkipped());
 
         $reflection = new \ReflectionClass(DoctrineBatchWriterTask::class);
         $batchProperty = $reflection->getProperty('batch');
         $this->assertCount(1, (array) $batchProperty->getValue($task));
         $this->assertContains($entity1, (array) $batchProperty->getValue($task));
+        $this->assertNull($state->getOutput());
+        $this->assertTrue($state->isSkipped());
     }
 
     public function testExecuteFlushesBatchWhenBatchCountReached(): void
@@ -63,10 +64,7 @@ class DoctrineBatchWriterTaskTest extends TestCase
         $entity1 = new \stdClass();
         $entity2 = new \stdClass();
 
-        $state = $this->createMock(ProcessState::class);
-        $state->method('getContextualizedOptions')->willReturn([]);
-        $state->method('getInput')->willReturnOnConsecutiveCalls($entity1, $entity2);
-        $state->expects($this->once())->method('setOutput')->with([$entity1, $entity2]);
+        $state = $this->createState();
 
         $entityManager = $this->createMock(EntityManagerInterface::class);
         $entityManager->expects($this->exactly(2))->method('persist'); // Called for entity1 and entity2
@@ -81,33 +79,52 @@ class DoctrineBatchWriterTaskTest extends TestCase
         $reflection = new \ReflectionClass(DoctrineBatchWriterTask::class);
         $batchProperty = $reflection->getProperty('batch');
         // Add first entity
-        $task->execute($state); // batch has 1 entity, not flushed
+        $this->feed($task, $state, $entity1); // batch has 1 entity, not flushed
         $this->assertCount(1, (array) $batchProperty->getValue($task));
         $this->assertContains($entity1, (array) $batchProperty->getValue($task));
 
         // Add second entity, should trigger flush
-        $task->execute($state); // batch has 2 entities, should be flushed
+        $this->feed($task, $state, $entity2); // batch has 2 entities, should be flushed
         $this->assertCount(0, (array) $batchProperty->getValue($task)); // Batch should be empty after flush
+        $this->assertSame([$entity1, $entity2], $state->getOutput());
     }
 
-    public function testFlushCallsWriteBatch(): void
+    public function testFlushWritesTheBatch(): void
     {
-        $state = $this->createStub(ProcessState::class);
-        $state->method('getContextualizedOptions')->willReturn([]);
-        $task = $this->getMockBuilder(DoctrineBatchWriterTask::class)
-            ->disableOriginalConstructor()
-            ->onlyMethods(['writeBatch'])
-            ->getMock();
+        $entity = new \stdClass();
+        $state = $this->createState();
 
-        $task->expects($this->once())->method('writeBatch')->with($state);
+        $entityManager = $this->createMock(EntityManagerInterface::class);
+        $entityManager->expects($this->once())->method('persist')->with($entity);
+        $entityManager->expects($this->once())->method('flush');
+
+        $managerRegistry = $this->createStub(ManagerRegistry::class);
+        $managerRegistry->method('getManagerForClass')->willReturn($entityManager);
+
+        $task = $this->getTask(['batch_count' => 2], $managerRegistry);
+
+        // The batch is not full: nothing is written until the flush
+        $this->feed($task, $state, $entity);
+        $this->assertTrue($state->isSkipped());
+
+        $state->reset(true);
         $task->flush($state);
+        $this->assertSame([$entity], $state->getOutput());
+        $this->assertSame([], (new \ReflectionClass(DoctrineBatchWriterTask::class))->getProperty('batch')->getValue($task));
+    }
+
+    public function testFlushWithEmptyBatchSkipsState(): void
+    {
+        $state = $this->createState();
+        $task = $this->getTask();
+
+        $task->flush($state);
+        $this->assertTrue($state->isSkipped());
     }
 
     public function testWriteBatchWithEmptyBatchSkipsState(): void
     {
-        $state = $this->createMock(ProcessState::class);
-        $state->method('getContextualizedOptions')->willReturn([]);
-        $state->expects($this->once())->method('setSkipped')->with(true);
+        $state = $this->createState();
 
         $managerRegistry = $this->createStub(ManagerRegistry::class);
         $task = new DoctrineBatchWriterTask($managerRegistry);
@@ -120,15 +137,15 @@ class DoctrineBatchWriterTaskTest extends TestCase
         // Call writeBatch directly
         $writeBatchMethod = $reflection->getMethod('writeBatch');
         $writeBatchMethod->invoke($task, $state);
+
+        $this->assertTrue($state->isSkipped());
     }
 
     public function testWriteBatchPersistsAndFlushesEntities(): void
     {
         $entity1 = new \stdClass();
         $entity2 = new \stdClass();
-        $state = $this->createMock(ProcessState::class); // Use mock to set expectation on setSkipped
-        $state->method('getContextualizedOptions')->willReturn([]);
-        $state->expects($this->never())->method('setSkipped'); // Should not be skipped if batch is not empty
+        $state = $this->createState();
 
         $entityManager = $this->createMock(EntityManagerInterface::class);
         $entityManager->expects($this->exactly(2))->method('persist'); // Called for entity1 and entity2
@@ -147,13 +164,14 @@ class DoctrineBatchWriterTaskTest extends TestCase
         // Call writeBatch directly
         $writeBatchMethod = $reflection->getMethod('writeBatch');
         $writeBatchMethod->invoke($task, $state);
+
+        $this->assertFalse($state->isSkipped()); // Should not be skipped if batch is not empty
     }
 
     public function testWriteBatchClearsBatchAfterFlushing(): void
     {
         $entity = new \stdClass();
-        $state = $this->createStub(ProcessState::class);
-        $state->method('getContextualizedOptions')->willReturn([]);
+        $state = $this->createState();
 
         $entityManager = $this->createStub(EntityManagerInterface::class);
         $managerRegistry = $this->createStub(ManagerRegistry::class);
@@ -175,9 +193,7 @@ class DoctrineBatchWriterTaskTest extends TestCase
     public function testWriteBatchSetsOutput(): void
     {
         $entity = new \stdClass();
-        $state = $this->createMock(ProcessState::class); // Use mock to set expectation on setOutput
-        $state->method('getContextualizedOptions')->willReturn([]);
-        $state->expects($this->once())->method('setOutput')->with([$entity]);
+        $state = $this->createState();
 
         $entityManager = $this->createStub(EntityManagerInterface::class);
         $managerRegistry = $this->createStub(ManagerRegistry::class);
@@ -192,6 +208,8 @@ class DoctrineBatchWriterTaskTest extends TestCase
         // Call writeBatch directly
         $writeBatchMethod = $reflection->getMethod('writeBatch');
         $writeBatchMethod->invoke($task, $state);
+
+        $this->assertSame([$entity], $state->getOutput());
     }
 
     public function testFailedBatchIsNotWrittenAgainWithTheNextOne(): void
@@ -201,10 +219,7 @@ class DoctrineBatchWriterTaskTest extends TestCase
         $entity3 = new \stdClass();
         $entity4 = new \stdClass();
 
-        $state = $this->createMock(ProcessState::class);
-        $state->method('getContextualizedOptions')->willReturn([]);
-        $state->method('getInput')->willReturnOnConsecutiveCalls($entity1, $entity2, $entity3, $entity4);
-        $state->expects($this->once())->method('setOutput')->with([$entity3, $entity4]);
+        $state = $this->createState();
 
         $persisted = [];
         $entityManager = $this->createMock(EntityManagerInterface::class);
@@ -223,17 +238,19 @@ class DoctrineBatchWriterTaskTest extends TestCase
         $task = $this->getTask(['batch_count' => 2], $managerRegistry);
         $batchProperty = (new \ReflectionClass(DoctrineBatchWriterTask::class))->getProperty('batch');
 
-        $task->execute($state);
+        $this->feed($task, $state, $entity1);
         try {
-            $task->execute($state);
+            $this->feed($task, $state, $entity2);
             $this->fail('The exception of the flush must be rethrown');
         } catch (\RuntimeException $exception) {
             $this->assertSame('Flush failed', $exception->getMessage());
         }
+        $this->assertNull($state->getOutput());
         $this->assertSame([], $batchProperty->getValue($task));
 
-        $task->execute($state);
-        $task->execute($state);
+        $this->feed($task, $state, $entity3);
+        $this->feed($task, $state, $entity4);
+        $this->assertSame([$entity3, $entity4], $state->getOutput());
         $this->assertSame([$entity1, $entity2, $entity3, $entity4], $persisted);
         $this->assertSame([], $batchProperty->getValue($task));
     }
@@ -242,9 +259,7 @@ class DoctrineBatchWriterTaskTest extends TestCase
     {
         $entity1 = new \stdClass();
         $entity2 = new \stdClass();
-        $state = $this->createMock(ProcessState::class);
-        $state->method('getContextualizedOptions')->willReturn([]);
-        $state->expects($this->never())->method('setOutput');
+        $state = $this->createState();
 
         $entityManager = $this->createMock(EntityManagerInterface::class);
         $entityManager->expects($this->exactly(2))->method('persist');
@@ -271,6 +286,7 @@ class DoctrineBatchWriterTaskTest extends TestCase
         } catch (\LogicException $exception) {
             $this->assertSame('Flush failed', $exception->getMessage());
         }
+        $this->assertNull($state->getOutput());
         $this->assertSame([$entity1, $entity2], $detached);
         $this->assertSame([], $batchProperty->getValue($task));
     }
@@ -278,8 +294,7 @@ class DoctrineBatchWriterTaskTest extends TestCase
     public function testBatchWithoutEntityManagerIsNotKept(): void
     {
         $entity = new \stdClass();
-        $state = $this->createStub(ProcessState::class);
-        $state->method('getContextualizedOptions')->willReturn([]);
+        $state = $this->createState();
 
         $managerRegistry = $this->createStub(ManagerRegistry::class);
         $managerRegistry->method('getManagerForClass')->willReturn(null);
@@ -302,8 +317,7 @@ class DoctrineBatchWriterTaskTest extends TestCase
         $this->expectException(\UnexpectedValueException::class);
 
         $entity = new \stdClass();
-        $state = $this->createStub(ProcessState::class);
-        $state->method('getContextualizedOptions')->willReturn([]);
+        $state = $this->createState();
 
         $managerRegistry = $this->createStub(ManagerRegistry::class);
         $managerRegistry->method('getManagerForClass')->willReturn(null); // Simulate no manager found
@@ -317,5 +331,12 @@ class DoctrineBatchWriterTaskTest extends TestCase
         // Call writeBatch directly
         $writeBatchMethod = $reflection->getMethod('writeBatch');
         $writeBatchMethod->invoke($task, $state);
+    }
+
+    private function feed(DoctrineBatchWriterTask $task, ProcessState $state, object $entity): void
+    {
+        $state->reset(true);
+        $state->setInput($entity);
+        $task->execute($state);
     }
 }

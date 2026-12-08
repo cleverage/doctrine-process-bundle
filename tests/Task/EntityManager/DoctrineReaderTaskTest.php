@@ -14,10 +14,7 @@ declare(strict_types=1);
 namespace CleverAge\DoctrineProcessBundle\Tests\Task\EntityManager;
 
 use CleverAge\DoctrineProcessBundle\Task\EntityManager\DoctrineReaderTask;
-use CleverAge\ProcessBundle\Configuration\ProcessConfiguration;
-use CleverAge\ProcessBundle\Configuration\TaskConfiguration;
-use CleverAge\ProcessBundle\Context\ContextualOptionResolver;
-use CleverAge\ProcessBundle\Model\ProcessHistory;
+use CleverAge\DoctrineProcessBundle\Tests\Task\RealProcessStateTrait;
 use CleverAge\ProcessBundle\Model\ProcessState;
 use Doctrine\ORM\EntityManagerInterface;
 use Doctrine\ORM\EntityRepository;
@@ -29,17 +26,19 @@ use PHPUnit\Framework\TestCase;
 use Psr\Log\LoggerInterface;
 use Psr\Log\LogLevel;
 use Psr\Log\NullLogger;
+use Symfony\Component\OptionsResolver\Exception\UndefinedOptionsException;
 
 #[CoversClass(DoctrineReaderTask::class)]
 class DoctrineReaderTaskTest extends TestCase
 {
+    use RealProcessStateTrait;
+
     public function testExecute(): void
     {
         $logger = $this->createStub(LoggerInterface::class);
         $doctrine = $this->createStub(ManagerRegistry::class);
-        $state = $this->createMock(ProcessState::class);
         $options = [
-            'class_name' => 'App\Entity\MyEntity',
+            'class' => 'App\Entity\MyEntity',
             'criteria' => ['id' => 1],
             'order_by' => ['createdAt' => 'DESC'],
             'limit' => 10,
@@ -70,23 +69,22 @@ class DoctrineReaderTaskTest extends TestCase
 
         $doctrine->method('getManagerForClass')->willReturn($em);
 
-        $state->method('getContextualizedOptions')->willReturn($options);
+        $state = $this->createState($options);
         $task = new DoctrineReaderTask($logger, $doctrine);
-
-        $state->expects($this->once())->method('setOutput')->with($entity);
-        $state->expects($this->never())->method('setSkipped');
 
         $task->initialize($state);
         $task->execute($state);
+
+        $this->assertSame($entity, $state->getOutput());
+        $this->assertFalse($state->isSkipped());
     }
 
     public function testExecuteEmpty(): void
     {
         $logger = $this->createMock(LoggerInterface::class);
         $doctrine = $this->createStub(ManagerRegistry::class);
-        $state = $this->createMock(ProcessState::class);
         $options = [
-            'class_name' => 'App\Entity\MyEntity',
+            'class' => 'App\Entity\MyEntity',
             'criteria' => ['id' => 1],
             'order_by' => [],
             'limit' => null,
@@ -113,23 +111,23 @@ class DoctrineReaderTaskTest extends TestCase
 
         $doctrine->method('getManagerForClass')->willReturn($em);
 
-        $state->method('getContextualizedOptions')->willReturn($options);
+        $state = $this->createState($options);
         $task = new DoctrineReaderTask($logger, $doctrine);
 
-        $logger->expects(self::once())->method('log')->with(LogLevel::WARNING, 'Empty resultset for query');
-        $state->expects($this->once())->method('setSkipped')->with(true);
+        $logger->expects(self::once())->method('log')->with(LogLevel::WARNING, 'Empty resultset for query', ['options' => $options]);
 
         $task->initialize($state);
         $task->execute($state);
+
+        $this->assertTrue($state->isSkipped());
     }
 
     public function testNext(): void
     {
         $logger = $this->createStub(LoggerInterface::class);
         $doctrine = $this->createStub(ManagerRegistry::class);
-        $state = $this->createMock(ProcessState::class);
         $options = [
-            'class_name' => 'App\Entity\MyEntity',
+            'class' => 'App\Entity\MyEntity',
             'criteria' => [],
             'order_by' => [],
             'limit' => null,
@@ -156,28 +154,16 @@ class DoctrineReaderTaskTest extends TestCase
 
         $doctrine->method('getManagerForClass')->willReturn($em);
 
-        $state->method('getContextualizedOptions')->willReturn($options);
+        $state = $this->createState($options);
         $task = new DoctrineReaderTask($logger, $doctrine);
 
         $task->initialize($state);
 
-        $call = 0;
-        $state->expects($this->exactly(2))->method('setOutput')
-            ->with($this->callback(function ($output) use (&$call, $entity1, $entity2) {
-                if (0 === $call) {
-                    $this->assertSame($entity1, $output);
-                }
-                if (1 === $call) {
-                    $this->assertSame($entity2, $output);
-                }
-                ++$call;
-
-                return true;
-            }));
-
         $task->execute($state);
+        $this->assertSame($entity1, $state->getOutput());
         $this->assertTrue($task->next($state));
         $task->execute($state);
+        $this->assertSame($entity2, $state->getOutput());
         $this->assertFalse($task->next($state));
     }
 
@@ -187,9 +173,8 @@ class DoctrineReaderTaskTest extends TestCase
 
         $logger = $this->createStub(LoggerInterface::class);
         $doctrine = $this->createStub(ManagerRegistry::class);
-        $state = $this->createStub(ProcessState::class);
         $options = [
-            'class_name' => 'App\Entity\MyEntity',
+            'class' => 'App\Entity\MyEntity',
             'criteria' => [],
             'order_by' => [],
             'limit' => null,
@@ -200,11 +185,26 @@ class DoctrineReaderTaskTest extends TestCase
 
         $doctrine->method('getManagerForClass')->willReturn(null);
 
-        $state->method('getContextualizedOptions')->willReturn($options);
+        $state = $this->createState($options);
         $task = new DoctrineReaderTask($logger, $doctrine);
 
         $task->initialize($state);
         $task->execute($state);
+    }
+
+    /**
+     * The former name of the option (before v4.0) is rejected.
+     */
+    public function testRejectsFormerClassNameOption(): void
+    {
+        $state = $this->createState(['class_name' => 'App\\Entity\\MyEntity']);
+
+        $task = new DoctrineReaderTask(new NullLogger(), $this->createStub(ManagerRegistry::class));
+
+        $this->expectException(UndefinedOptionsException::class);
+        $this->expectExceptionMessage('The option "class_name" does not exist.');
+
+        $task->initialize($state);
     }
 
     public function testNextBeforeExecute(): void
@@ -281,11 +281,7 @@ class DoctrineReaderTaskTest extends TestCase
         $doctrine = $this->createStub(ManagerRegistry::class);
         $doctrine->method('getManagerForClass')->willReturn($em);
 
-        $processConfiguration = new ProcessConfiguration('test', []);
-        $state = new ProcessState($processConfiguration, new ProcessHistory($processConfiguration));
-        $state->setContextualOptionResolver(new ContextualOptionResolver());
-        $state->setContext([]);
-        $state->setTaskConfiguration(new TaskConfiguration('read', DoctrineReaderTask::class, ['class_name' => 'App\\Entity\\MyEntity']));
+        $state = $this->createState(['class' => 'App\\Entity\\MyEntity']);
 
         $task = new DoctrineReaderTask(new NullLogger(), $doctrine);
         $task->initialize($state);

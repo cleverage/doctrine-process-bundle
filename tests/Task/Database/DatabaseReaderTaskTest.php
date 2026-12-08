@@ -14,6 +14,7 @@ declare(strict_types=1);
 namespace CleverAge\DoctrineProcessBundle\Tests\Task\Database;
 
 use CleverAge\DoctrineProcessBundle\Task\Database\DatabaseReaderTask;
+use CleverAge\DoctrineProcessBundle\Tests\Task\RealProcessStateTrait;
 use CleverAge\ProcessBundle\Model\ProcessState;
 use Doctrine\DBAL\Connection;
 use Doctrine\DBAL\Query\QueryBuilder;
@@ -28,6 +29,8 @@ use Psr\Log\LogLevel;
 #[CoversClass(DatabaseReaderTask::class)]
 class DatabaseReaderTaskTest extends TestCase
 {
+    use RealProcessStateTrait;
+
     private LoggerInterface $logger;
     private ManagerRegistry&Stub $doctrine;
 
@@ -39,7 +42,6 @@ class DatabaseReaderTaskTest extends TestCase
 
     public function testExecute(): void
     {
-        $state = $this->createMock(ProcessState::class);
         $options = [
             'table' => 'my_table',
             'sql' => 'SELECT * FROM my_table',
@@ -60,19 +62,18 @@ class DatabaseReaderTaskTest extends TestCase
         $connection = $this->createStub(Connection::class);
         $connection->method('executeQuery')->willReturn($result);
 
-        $state->method('getContextualizedOptions')->willReturn($options);
+        $state = $this->createState($options);
         $this->doctrine->method('getConnection')->willReturn($connection);
         $task = new DatabaseReaderTask($this->logger, $this->doctrine);
 
-        $state->expects($this->once())->method('setOutput')->with($resultData);
-
         $task->initialize($state);
         $task->execute($state);
+
+        $this->assertSame($resultData, $state->getOutput());
     }
 
     public function testExecuteWithPagination(): void
     {
-        $state = $this->createMock(ProcessState::class);
         $options = [
             'table' => 'my_table',
             'sql' => 'SELECT * FROM my_table',
@@ -94,18 +95,18 @@ class DatabaseReaderTaskTest extends TestCase
         $connection = $this->createStub(Connection::class);
         $connection->method('executeQuery')->willReturn($result);
 
-        $state->method('getContextualizedOptions')->willReturn($options);
+        $state = $this->createState($options);
         $this->doctrine->method('getConnection')->willReturn($connection);
         $task = new DatabaseReaderTask($this->logger, $this->doctrine);
-        $state->expects($this->once())->method('setOutput')->with([$resultData1, $resultData2]);
 
         $task->initialize($state);
         $task->execute($state);
+
+        $this->assertSame([$resultData1, $resultData2], $state->getOutput());
     }
 
     public function testExecuteWithPaginationDoesNotLoseRows(): void
     {
-        $state = $this->createStub(ProcessState::class);
         $options = [
             'table' => 'my_table',
             'sql' => 'SELECT * FROM my_table',
@@ -128,19 +129,17 @@ class DatabaseReaderTaskTest extends TestCase
         $connection = $this->createStub(Connection::class);
         $connection->method('executeQuery')->willReturn($result);
 
-        $state->method('getContextualizedOptions')->willReturn($options);
+        $state = $this->createState($options);
         $this->doctrine->method('getConnection')->willReturn($connection);
         $task = new DatabaseReaderTask($this->logger, $this->doctrine);
 
         $outputs = [];
-        $state->method('setOutput')->willReturnCallback(static function (mixed $output) use (&$outputs): void {
-            $outputs[] = $output;
-        });
-
         $task->initialize($state);
         $task->execute($state);
+        $outputs[] = $state->getOutput();
         self::assertTrue($task->next($state));
         $task->execute($state);
+        $outputs[] = $state->getOutput();
         self::assertFalse($task->next($state));
 
         self::assertSame([[$resultData1, $resultData2], [$resultData3]], $outputs);
@@ -150,7 +149,7 @@ class DatabaseReaderTaskTest extends TestCase
     {
         $task = new DatabaseReaderTask($this->logger, $this->doctrine);
 
-        $state = $this->createStub(ProcessState::class);
+        $state = $this->createState();
 
         $result = $this->createMock(Result::class);
         $result->expects($this->once())->method('free');
@@ -165,7 +164,6 @@ class DatabaseReaderTaskTest extends TestCase
     public function testExecuteWithEmptyResult(): void
     {
         $logger = $this->createMock(LoggerInterface::class); // Use createMock to assert on logger
-        $state = $this->createMock(ProcessState::class);
         $options = [
             'table' => 'my_table',
             'sql' => 'SELECT * FROM my_table',
@@ -185,21 +183,19 @@ class DatabaseReaderTaskTest extends TestCase
         $connection = $this->createStub(Connection::class);
         $connection->method('executeQuery')->willReturn($result);
 
-        $state->method('getContextualizedOptions')->willReturn($options);
+        $state = $this->createState($options);
         $this->doctrine->method('getConnection')->willReturn($connection);
         $task = new DatabaseReaderTask($logger, $this->doctrine);
         $logger->expects($this->once())->method('log')->with(LogLevel::WARNING, 'Empty resultset for query', ['options' => $options]);
-        $state->expects($this->once())->method('setSkipped')->with(true);
 
         $task->initialize($state);
         $task->execute($state);
+
+        $this->assertTrue($state->isSkipped());
     }
 
     public function testExecuteWithInputAsParams(): void
     {
-        $state = $this->createMock(ProcessState::class);
-        $state->method('getInput')->willReturn(['id' => 1]);
-
         $options = [
             'table' => 'my_table',
             'sql' => 'SELECT * FROM my_table WHERE id = :id',
@@ -220,18 +216,18 @@ class DatabaseReaderTaskTest extends TestCase
         $connection = $this->createMock(Connection::class);
         $connection->expects($this->once())->method('executeQuery')->with($options['sql'], ['id' => 1], $options['types'])->willReturn($result);
 
-        $state->method('getContextualizedOptions')->willReturn($options);
+        $state = $this->createState($options, ['id' => 1]);
         $this->doctrine->method('getConnection')->willReturn($connection);
         $task = new DatabaseReaderTask($this->logger, $this->doctrine);
-        $state->expects($this->once())->method('setOutput')->with($resultData);
 
         $task->initialize($state);
         $task->execute($state);
+
+        $this->assertSame($resultData, $state->getOutput());
     }
 
     public function testNext(): void
     {
-        $state = $this->createMock(ProcessState::class);
         $options = [
             'table' => 'my_table',
             'sql' => 'SELECT * FROM my_table',
@@ -253,14 +249,14 @@ class DatabaseReaderTaskTest extends TestCase
         $connection = $this->createStub(Connection::class);
         $connection->method('executeQuery')->willReturn($result);
 
-        $state->method('getContextualizedOptions')->willReturn($options);
+        $state = $this->createState($options);
         $this->doctrine->method('getConnection')->willReturn($connection);
         $task = new DatabaseReaderTask($this->logger, $this->doctrine);
 
         $task->initialize($state);
 
-        $state->expects($this->once())->method('setOutput')->with($resultData1);
         $task->execute($state);
+        $this->assertSame($resultData1, $state->getOutput());
 
         // The statement is now initialized, we can test next()
         $this->assertTrue($task->next($state));
@@ -269,7 +265,6 @@ class DatabaseReaderTaskTest extends TestCase
 
     public function testInitializeStatementWithSql(): void
     {
-        $state = $this->createStub(ProcessState::class);
         $options = [
             'table' => 'my_table',
             'sql' => 'SELECT * FROM my_table',
@@ -286,7 +281,7 @@ class DatabaseReaderTaskTest extends TestCase
         $connection = $this->createMock(Connection::class);
         $connection->expects($this->once())->method('executeQuery')->with($options['sql'], [], [])->willReturn($this->createStub(Result::class));
 
-        $state->method('getContextualizedOptions')->willReturn($options);
+        $state = $this->createState($options);
         $this->doctrine->method('getConnection')->willReturn($connection);
         $task = new DatabaseReaderTask($this->logger, $this->doctrine);
 
@@ -295,7 +290,6 @@ class DatabaseReaderTaskTest extends TestCase
 
     public function testInitializeStatementWithoutSql(): void
     {
-        $state = $this->createStub(ProcessState::class);
         $options = [
             'table' => 'my_table',
             'sql' => null,
@@ -320,7 +314,7 @@ class DatabaseReaderTaskTest extends TestCase
         $connection->method('createQueryBuilder')->willReturn($qb);
         $connection->expects($this->once())->method('executeQuery')->with('SELECT tbl.* FROM my_table LIMIT 10 OFFSET 5', [], [])->willReturn($this->createStub(Result::class));
 
-        $state->method('getContextualizedOptions')->willReturn($options);
+        $state = $this->createState($options);
         $this->doctrine->method('getConnection')->willReturn($connection);
         $task = new DatabaseReaderTask($this->logger, $this->doctrine);
 
@@ -330,9 +324,6 @@ class DatabaseReaderTaskTest extends TestCase
     public function testInitializeStatementWithInvalidParams(): void
     {
         $this->expectException(\UnexpectedValueException::class);
-
-        $state = $this->createStub(ProcessState::class);
-        $state->method('getInput')->willReturn('not an array');
 
         $options = [
             'table' => 'my_table',
@@ -349,7 +340,7 @@ class DatabaseReaderTaskTest extends TestCase
 
         $connection = $this->createStub(Connection::class);
 
-        $state->method('getContextualizedOptions')->willReturn($options);
+        $state = $this->createState($options, 'not an array');
         $this->doctrine->method('getConnection')->willReturn($connection);
         $task = new DatabaseReaderTask($this->logger, $this->doctrine);
 

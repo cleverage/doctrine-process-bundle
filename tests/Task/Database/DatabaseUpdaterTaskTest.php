@@ -14,7 +14,7 @@ declare(strict_types=1);
 namespace CleverAge\DoctrineProcessBundle\Tests\Task\Database;
 
 use CleverAge\DoctrineProcessBundle\Task\Database\DatabaseUpdaterTask;
-use CleverAge\ProcessBundle\Model\ProcessState;
+use CleverAge\DoctrineProcessBundle\Tests\Task\RealProcessStateTrait;
 use Doctrine\DBAL\Connection;
 use Doctrine\Persistence\ManagerRegistry;
 use PHPUnit\Framework\Attributes\CoversClass;
@@ -24,11 +24,12 @@ use Psr\Log\LoggerInterface;
 #[CoversClass(DatabaseUpdaterTask::class)]
 class DatabaseUpdaterTaskTest extends TestCase
 {
+    use RealProcessStateTrait;
+
     public function testExecute(): void
     {
         $doctrine = $this->createStub(ManagerRegistry::class);
         $logger = $this->createStub(LoggerInterface::class);
-        $state = $this->createMock(ProcessState::class);
         $options = [
             'sql' => 'UPDATE my_table SET name = :name WHERE id = :id',
             'input_as_params' => false,
@@ -42,23 +43,20 @@ class DatabaseUpdaterTaskTest extends TestCase
             ->with($options['sql'], $options['params'], $options['types'])
             ->willReturn(1);
 
-        $state->method('getContextualizedOptions')->willReturn($options);
+        $state = $this->createState($options);
         $doctrine->method('getConnection')->willReturn($connection);
-        $task = new DatabaseUpdaterTask($doctrine, $logger);
-
-        $state->expects($this->once())->method('setOutput')->with(1);
+        $task = new DatabaseUpdaterTask($logger, $doctrine);
 
         $task->initialize($state);
         $task->execute($state);
+
+        $this->assertSame(1, $state->getOutput());
     }
 
     public function testExecuteWithInputAsParams(): void
     {
         $doctrine = $this->createStub(ManagerRegistry::class);
         $logger = $this->createStub(LoggerInterface::class);
-        $state = $this->createMock(ProcessState::class);
-        $state->method('getInput')->willReturn(['id' => 1, 'name' => 'test']);
-
         $options = [
             'sql' => 'UPDATE my_table SET name = :name WHERE id = :id',
             'input_as_params' => true,
@@ -72,14 +70,14 @@ class DatabaseUpdaterTaskTest extends TestCase
             ->with($options['sql'], ['id' => 1, 'name' => 'test'], $options['types'])
             ->willReturn(1);
 
-        $state->method('getContextualizedOptions')->willReturn($options);
+        $state = $this->createState($options, ['id' => 1, 'name' => 'test']);
         $doctrine->method('getConnection')->willReturn($connection);
-        $task = new DatabaseUpdaterTask($doctrine, $logger);
-
-        $state->expects($this->once())->method('setOutput')->with(1);
+        $task = new DatabaseUpdaterTask($logger, $doctrine);
 
         $task->initialize($state);
         $task->execute($state);
+
+        $this->assertSame(1, $state->getOutput());
     }
 
     public function testExecuteWithInvalidParams(): void
@@ -88,9 +86,6 @@ class DatabaseUpdaterTaskTest extends TestCase
 
         $doctrine = $this->createStub(ManagerRegistry::class);
         $logger = $this->createStub(LoggerInterface::class);
-        $state = $this->createStub(ProcessState::class);
-        $state->method('getInput')->willReturn('not an array');
-
         $options = [
             'sql' => 'UPDATE my_table SET name = :name WHERE id = :id',
             'input_as_params' => true,
@@ -101,9 +96,9 @@ class DatabaseUpdaterTaskTest extends TestCase
 
         $connection = $this->createStub(Connection::class);
 
-        $state->method('getContextualizedOptions')->willReturn($options);
+        $state = $this->createState($options, 'not an array');
         $doctrine->method('getConnection')->willReturn($connection);
-        $task = new DatabaseUpdaterTask($doctrine, $logger);
+        $task = new DatabaseUpdaterTask($logger, $doctrine);
 
         $task->initialize($state);
         $task->execute($state);

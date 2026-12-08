@@ -15,7 +15,7 @@ Mary;Shelley
 ```
 
 ```yaml
-clever_age_process:
+cleverage_process:
     configurations:
         app.csv_to_entities_import:
             description: 'Import authors from a CSV file'

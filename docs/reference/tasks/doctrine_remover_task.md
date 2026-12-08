@@ -37,7 +37,7 @@ Examples
 read_books:
   task: doctrine_reader
   options:
-    class_name: 'App\Entity\Book'
+    class: 'App\Entity\Book'
     criteria:
       title: 'Dracula'
   outputs: [remove]

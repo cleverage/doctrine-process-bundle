@@ -23,7 +23,7 @@ use Symfony\Component\OptionsResolver\OptionsResolver;
  * Easily extendable task to query entities in their repository.
  *
  * @phpstan-type Options array{
- *       'class_name': class-string,
+ *       'class': class-string,
  *       'criteria': array<string, string|array<string|int>|null>,
  *       'order_by': array<string, string|null>,
  *       'limit': ?int,
@@ -37,8 +37,8 @@ abstract class AbstractDoctrineQueryTask extends AbstractDoctrineTask
     protected function configureOptions(OptionsResolver $resolver): void
     {
         parent::configureOptions($resolver);
-        $resolver->setRequired(['class_name']);
-        $resolver->setAllowedTypes('class_name', ['string']);
+        $resolver->setRequired(['class']);
+        $resolver->setAllowedTypes('class', ['string']);
         $resolver->setDefaults(
             [
                 'criteria' => [],

@@ -19,10 +19,8 @@ use Doctrine\Common\Util\ClassUtils;
 
 /**
  * Clean Doctrine entities from unit of work.
- *
- * @final since 3.3
  */
-class DoctrineCleanerTask extends AbstractDoctrineTask
+final class DoctrineCleanerTask extends AbstractDoctrineTask
 {
     public function execute(ProcessState $state): void
     {

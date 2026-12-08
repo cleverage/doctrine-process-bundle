@@ -126,7 +126,7 @@ class DatabaseUpdaterTaskSqliteTest extends TestCase
         $state->setContext([]);
         $state->setTaskConfiguration(new TaskConfiguration('update', DatabaseUpdaterTask::class, $options));
 
-        $task = new DatabaseUpdaterTask($doctrine, new NullLogger());
+        $task = new DatabaseUpdaterTask(new NullLogger(), $doctrine);
         $task->initialize($state);
 
         return [$task, $state];

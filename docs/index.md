@@ -1,6 +1,8 @@
 ## Prerequisite
 
-CleverAge/ProcessBundle must be [installed](https://github.com/cleverage/process-bundle/blob/main/docs/01-quick_start.md#installation).
+PHP 8.3 or later and Symfony 7.4 or 8.x are required.
+
+CleverAge/ProcessBundle 6 must be [installed](https://github.com/cleverage/process-bundle/blob/main/docs/01-quick_start.md#installation).
 
 ## Installation
 
@@ -54,17 +56,15 @@ See the [DoctrineBundle documentation](https://symfony.com/bundles/DoctrineBundl
 configuration of multiple connections and entity managers.
 
 Its tasks are registered as services (non-shared) and are used in your processes by their code, prefixed by
-`doctrine_` (e.g. `task: doctrine_reader`, requires `cleverage/process-bundle` 5.4 or later, see its
+`doctrine_` (e.g. `task: doctrine_reader`, see the
 [task definition](https://github.com/cleverage/process-bundle/blob/main/docs/reference/02-task_definition.md)); the
-code of each task is given on its reference page. Referencing them by their class name
-(`service: '@CleverAge\DoctrineProcessBundle\Task\EntityManager\DoctrineReaderTask'`) is deprecated since
-`cleverage/process-bundle` 5.4.
+code of each task is given on its reference page.
 
-Their service id is their class name. Fetching them directly from the service container is deprecated since 3.3 (they
-will be private in 4.0); their former ids, `cleverage_doctrine_process.task.*` (e.g.
-`cleverage_doctrine_process.task.doctrine_reader`), are deprecated aliases since 3.3, removed in 4.0.
+Their service id is their class name. They are private services: they are only fetched by the task registry of
+`cleverage/process-bundle`, not directly from the service container.
 
-No option can be configured under `cleverage_doctrine_process`: a key there is ignored. Configuring one is deprecated since 3.3 (an `E_USER_DEPRECATED` error is triggered when the container is compiled), the keys will be rejected in 4.0.
+No option can be configured under `cleverage_doctrine_process`: a key there is rejected when the container is compiled
+(`Unrecognized option "foo" under "cleverage_doctrine_process"`).
 
 ## Documentation
 

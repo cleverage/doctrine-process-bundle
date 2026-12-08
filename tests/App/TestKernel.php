@@ -44,7 +44,7 @@ final class TestKernel extends Kernel
     /**
      * Task code => task class, one task of the "test.doctrine" process per code.
      */
-    public const TASKS = [
+    public const array TASKS = [
         'doctrine_database_reader' => DatabaseReaderTask::class,
         'doctrine_database_updater' => DatabaseUpdaterTask::class,
         'doctrine_clear_entity_manager' => ClearEntityManagerTask::class,
@@ -90,29 +90,25 @@ final class TestKernel extends Kernel
             'php_errors' => ['log' => true],
             'validation' => ['email_validation_mode' => 'html5'],
         ]);
-        if (Kernel::VERSION_ID >= 70300) {
-            // Not setting it is deprecated since Symfony 7.3: its default value changes in 8.0
-            $container->extension('framework', ['property_info' => ['with_constructor_extractor' => true]]);
-        }
+        // Not setting it is deprecated since Symfony 7.3: its default value changes in 8.0
+        $container->extension('framework', ['property_info' => ['with_constructor_extractor' => true]]);
         $container->extension('doctrine', [
             'dbal' => ['url' => 'sqlite:///:memory:'],
         ]);
 
         $services = $container->services();
-        // Tasks referenced by code (task: <code>): process-bundle 5.4 or later
-        if (class_exists(TaskRegistry::class)) {
-            $tasks = [];
-            foreach (array_keys(self::TASKS) as $code) {
-                $tasks[$code] = ['task' => $code];
-            }
-            $container->extension('clever_age_process', [
-                'configurations' => [
-                    'test.doctrine' => ['tasks' => $tasks],
-                ],
-            ]);
-            $services->alias('test.task_registry', TaskRegistry::class)->public();
-            $services->alias('test.process_configuration_registry', ProcessConfigurationRegistry::class)->public();
+        // Tasks referenced by code (task: <code>)
+        $tasks = [];
+        foreach (array_keys(self::TASKS) as $code) {
+            $tasks[$code] = ['task' => $code];
         }
+        $container->extension('cleverage_process', [
+            'configurations' => [
+                'test.doctrine' => ['tasks' => $tasks],
+            ],
+        ]);
+        $services->alias('test.task_registry', TaskRegistry::class)->public();
+        $services->alias('test.process_configuration_registry', ProcessConfigurationRegistry::class)->public();
     }
 
     private function getRunDir(): string

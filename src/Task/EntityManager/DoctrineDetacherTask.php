@@ -19,10 +19,8 @@ use Doctrine\Common\Util\ClassUtils;
 
 /**
  * Detach Doctrine entities from unit of work.
- *
- * @final since 3.3
  */
-class DoctrineDetacherTask extends AbstractDoctrineTask
+final class DoctrineDetacherTask extends AbstractDoctrineTask
 {
     public function execute(ProcessState $state): void
     {
