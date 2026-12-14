@@ -1,6 +1,9 @@
 Latest
 ------
 
+### Changes
+* [#108](https://github.com/cleverage/doctrine-process-bundle/issues/108) Require `doctrine/dbal` 3.10.2 or later (or 4.x): the former 3.x versions register the SQLite user-defined functions with `PDO::sqliteCreateFunction()`, deprecated since PHP 8.5.
+
 v4.0
 ------
 

@@ -53,7 +53,7 @@
         "php": "^8.3",
         "cleverage/process-bundle": "^6.0",
         "doctrine/common": "^3.5",
-        "doctrine/dbal": "^3.7|^4",
+        "doctrine/dbal": "^3.10.2|^4",
         "doctrine/doctrine-bundle": "^2.18|^3.1",
         "doctrine/orm": "^2.20|^3.5",
         "doctrine/persistence": "^3.1|^4",
